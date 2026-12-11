@@ -7,10 +7,16 @@
 import assert from 'node:assert';
 import path from 'node:path';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {DEFAULT_MAX_NAVIGATION_SAVED} from '../src/collectors/constants.js';
+import {
+  buildCommand,
+  getCommandArgSpec,
+  registerCommandArgs,
+  shieldLiteralArgs,
+} from '../src/config/cli-commands.js';
+import {commands} from '../src/config/cli-options.js';
 import {ConfigLocator} from '../src/config/ConfigLocator.js';
 import {ConfigParser} from '../src/config/ConfigParser.js';
 import {
@@ -19,16 +25,9 @@ import {
   DEFAULT_FILESYSTEM_ROOT,
   MAX_NAVIGATION_SAVED_LIMIT,
 } from '../src/config/mcp-options.js';
-import {
-  buildCommand,
-  getCommandArgSpec,
-  registerCommandArgs,
-  shieldLiteralArgs,
-} from '../src/config/cli-commands.js';
-import {commands} from '../src/config/cli-options.js';
-import {yargs} from '../src/third_party/cli.js';
-import {computeFlagUsage} from '../src/telemetry/flagUtils.js';
 import {puppeteerOptions} from '../src/config/puppeteer-options.js';
+import {computeFlagUsage} from '../src/telemetry/flagUtils.js';
+import {yargs} from '../src/third_party/cli.js';
 
 import {createTempFile} from './utils.js';
 
@@ -70,7 +69,6 @@ describe('cli args parsing', () => {
     experimentalToonFormat: false,
     experimentalIncludeAllPages: false,
     experimentalInteropTools: false,
-    experimentalScreencast: false,
     memoryDebugging: false,
     experimentalStructuredContent: false,
     pageIdRouting: true,
@@ -80,7 +78,7 @@ describe('cli args parsing', () => {
     screenshotFormat: 'png',
     slim: false,
     viaCli: false,
-    devtoolsComments: false,
+    devtoolsComments: true,
     watchConfig: false,
   };
 
@@ -431,7 +429,7 @@ describe('cli args parsing', () => {
     }
   });
 
-  it('parses screencast fps without requiring experimental screencast', async () => {
+  it('parses screencast fps', async () => {
     const args = parseConfig(['--screencast-fps=5']);
     assert.deepStrictEqual(args, {
       ...defaultArgs,
@@ -1018,9 +1016,18 @@ describe('cli args parsing', () => {
     });
   });
 
-  it('parses with devtoolsComments enabled', async () => {
-    const args = parseConfig(['--devtoolsComments']);
-    assert.strictEqual(args.devtoolsComments, true);
+  it('parses devtools-comments flag', async () => {
+    const defaultParsed = parseConfig([]);
+    assert.strictEqual(defaultParsed.devtoolsComments, true);
+
+    const disabledArgs = parseConfig(['--no-devtools-comments']);
+    assert.strictEqual(disabledArgs.devtoolsComments, false);
+
+    const explicitFalseArgs = parseConfig(['--devtools-comments=false']);
+    assert.strictEqual(explicitFalseArgs.devtoolsComments, false);
+
+    const explicitTrueArgs = parseConfig(['--devtools-comments=true']);
+    assert.strictEqual(explicitTrueArgs.devtoolsComments, true);
   });
 
   it('includes usage examples in help output', async () => {

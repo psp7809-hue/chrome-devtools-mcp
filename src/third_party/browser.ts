@@ -12,7 +12,7 @@
 import './index.js';
 
 // eslint-disable-next-line no-restricted-imports
-import * as DevToolsRoot from '../../third_party/devtools-frontend/front_end/core/root/root.js';
+import * as DevToolsRoot from '../../../front_end/core/root/root.js';
 
 export {
   Accessibility,
@@ -26,7 +26,6 @@ export {
   CDPSession,
   CDPSessionEvent,
   Connection,
-  ScreenRecorder,
   Target,
   TargetType,
   TimeoutError,
@@ -67,4 +66,4 @@ DevToolsRoot.Runtime.experiments.register({
   requiresChromeRestart: false,
 });
 
-export * as DevTools from '../../third_party/devtools-frontend/mcp/mcp.js';
+export * as DevTools from './devtools/devtools.js';

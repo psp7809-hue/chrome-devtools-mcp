@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {UncaughtError} from './PageCollector.js';
+import type {McpWorker} from '../McpWorker.js';
 import type {
   ConsoleMessage,
   WebWorker,
@@ -13,13 +13,14 @@ import type {
   HTTPRequest,
   RemoteException,
 } from '../third_party/browser.js';
-import type {McpWorker} from '../McpWorker.js';
 import {
   createIdGenerator,
   stableIdSymbol,
   type WithSymbolId,
 } from '../utils/id.js';
 import {logger} from '../utils/logger.js';
+
+import {disposeConsoleMessageArgs, UncaughtError} from './PageCollector.js';
 
 const CHROME_EXTENSION_PREFIX = 'chrome-extension://';
 
@@ -91,15 +92,17 @@ export class ServiceWorkerSubscriber {
 
 /**
  * Stores items per extension id with stable ids, keeping at most `maxItems`
- * per extension.
+ * per extension. `onEvicted` receives each item that the limit removes.
  */
 export class ExtensionItemStore<T extends object> {
   #storage = new Map<string, Array<WithSymbolId<T>>>();
   #maxItems: number;
+  #onEvicted?: (item: WithSymbolId<T>) => void;
   #idGenerator = createIdGenerator();
 
-  constructor(maxItems: number) {
+  constructor(maxItems: number, onEvicted?: (item: WithSymbolId<T>) => void) {
     this.#maxItems = maxItems;
+    this.#onEvicted = onEvicted;
   }
 
   addLog(extensionId: string, log: T): void {
@@ -109,7 +112,10 @@ export class ExtensionItemStore<T extends object> {
     });
     logs.push(withId);
     if (logs.length > this.#maxItems) {
-      logs.shift();
+      const evicted = logs.shift();
+      if (evicted) {
+        this.#onEvicted?.(evicted);
+      }
     }
     this.#storage.set(extensionId, logs);
   }
@@ -159,7 +165,10 @@ export class ServiceWorkerCollector {
 
   constructor(browser?: Browser, maxItems = 1000) {
     this.#browser = browser;
-    this.console = new ExtensionItemStore(maxItems);
+    this.console = new ExtensionItemStore<ConsoleMessage | UncaughtError>(
+      maxItems,
+      disposeConsoleMessageArgs,
+    );
     this.network = new ExtensionItemStore(maxItems);
   }
 
